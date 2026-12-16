@@ -47,10 +47,11 @@ jobs:
         run: |
           mkdir -p "$HOME/godot/templates"
           unzip -l "$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip" | head -40
-          unzip -o "$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip" -d .
-          test -s android/build/build.gradle
-          test -s android/build/settings.gradle
-          echo "Installed project template at $(pwd)/android/build"
+          mkdir -p android
+          unzip -o "$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip" -d android
+          test -s android/build.gradle
+          test -s android/settings.gradle
+          echo "Installed project template at $(pwd)/android"
 
       - name: Import Godot project
         run: |
