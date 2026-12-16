@@ -2,7 +2,6 @@ extends Node3D
 
 const TARGET_SCRIPT = preload("res://scripts/target.gd")
 const HAND_SCRIPT = preload("res://scripts/hand_visual.gd")
-const BLASTER_SCRIPT = preload("res://scripts/blaster.gd")
 
 var xr_origin: XROrigin3D
 var camera: XRCamera3D
@@ -10,13 +9,12 @@ var left_controller: XRController3D
 var right_controller: XRController3D
 var left_hand: Node3D
 var right_hand: Node3D
-var blaster: Node3D
 var score := 0
 var left_previous := Vector3.ZERO
 var right_previous := Vector3.ZERO
 var left_was_grounded := false
 var right_was_grounded := false
-var trigger_was_down := false
+var target_cooldowns: Dictionary = {}
 var score_label: Label3D
 
 func _ready() -> void:
@@ -35,12 +33,9 @@ func _process(delta: float) -> void:
 		return
 	_hand_locomotion(left_controller, true, delta)
 	_hand_locomotion(right_controller, false, delta)
-	var trigger_down := right_controller.get_float("trigger") > 0.78
-	if trigger_down and not trigger_was_down and blaster:
-		blaster.try_fire(right_controller.global_transform)
-	trigger_was_down = trigger_down
+	_check_hand_target_touches(delta)
 	if score_label:
-		score_label.text = "TARGETS HIT  %03d" % score
+		score_label.text = "TARGETS TOUCHED  %03d" % score
 
 func _hand_locomotion(controller: XRController3D, is_left: bool, delta: float) -> void:
 	var current := controller.global_position
@@ -59,6 +54,19 @@ func _hand_locomotion(controller: XRController3D, is_left: bool, delta: float) -
 	else:
 		right_previous = current
 		right_was_grounded = grounded
+
+func _check_hand_target_touches(_delta: float) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	for target in get_tree().get_nodes_in_group("touch_targets"):
+		if not is_instance_valid(target):
+			continue
+		var last_touch: float = target_cooldowns.get(target.get_instance_id(), 0.0)
+		if now - last_touch < 0.8:
+			continue
+		if left_controller.global_position.distance_to(target.global_position) < 0.42 or right_controller.global_position.distance_to(target.global_position) < 0.42:
+			target_cooldowns[target.get_instance_id()] = now
+			if target.has_method("hit"):
+				target.hit()
 
 func _build_grass_world() -> void:
 	var world_env := WorldEnvironment.new()
@@ -86,7 +94,7 @@ func _build_grass_world() -> void:
 	add_child(sun)
 
 	var ground := StaticBody3D.new()
-	ground.name = "Endless Grass Ground"
+	ground.name = "Grass Ground"
 	var ground_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(220, 220)
@@ -152,21 +160,16 @@ func _build_xr_rig() -> void:
 	right_hand.set_script(HAND_SCRIPT)
 	right_controller.add_child(right_hand)
 
-	blaster = Node3D.new()
-	blaster.set_script(BLASTER_SCRIPT)
-	right_controller.add_child(blaster)
-	blaster.position = Vector3(0.025, -0.045, -0.13)
-	blaster.rotation_degrees = Vector3(-4, 0, 0)
-
 func _build_targets() -> void:
 	for z in [-7.0, -11.0, -16.0]:
 		for x in [-3.0, 0.0, 3.0]:
 			var target := Node3D.new()
 			target.set_script(TARGET_SCRIPT)
 			target.position = Vector3(x, 1.7, z)
+			target.add_to_group("touch_targets")
 			add_child(target)
 	score_label = Label3D.new()
-	score_label.text = "TARGETS HIT  000"
+	score_label.text = "TARGETS TOUCHED  000"
 	score_label.position = Vector3(0, 2.9, -3.0)
 	score_label.font_size = 48
 	score_label.pixel_size = 0.004
