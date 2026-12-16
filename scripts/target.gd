@@ -7,6 +7,7 @@ var material: StandardMaterial3D
 
 func _ready() -> void:
 	body = StaticBody3D.new()
+	body.set_meta("target_owner", self)
 	add_child(body)
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
