@@ -35,7 +35,6 @@ jobs:
           mkdir -p "$HOME/godot/templates"
           unzip -o "$HOME/godot/templates.tpz" -d "$HOME/godot/templates"
           cp "$HOME/godot/templates/templates/"* "$HOME/.local/share/godot/export_templates/4.3.stable/"
-          echo "$HOME/godot" >> "$GITHUB_PATH"
 
       - name: Configure Android SDK paths for Godot
         run: |
@@ -44,12 +43,15 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
 
       - name: Import Godot project
-        run: Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
+        run: |
+          "$HOME/godot/Godot_v4.3-stable_linux.x86_64" --headless --editor --path . --quit
+          mkdir -p android/build
+          unzip -o "$HOME/godot/templates/templates/android_source.zip" -d android/build
 
       - name: Export Android APK
         run: |
           mkdir -p build
-          Godot_v4.3-stable_linux.x86_64 --headless --path . --export-debug "Android" build/TriggerVR.apk
+          "$HOME/godot/Godot_v4.3-stable_linux.x86_64" --headless --path . --export-debug "Android" build/TriggerVR.apk
 
       - name: Verify APK exists
         run: test -s build/TriggerVR.apk
