@@ -10,20 +10,47 @@ permissions:
 
 jobs:
   build-android:
-    runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3.0
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Install Java and Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
+
+      - name: Install Godot 4.3 and Android export templates
+        run: |
+          mkdir -p "$HOME/godot" "$HOME/.local/share/godot/export_templates/4.3.stable"
+          curl -L --fail --retry 3 -o "$HOME/godot/godot.zip" "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip"
+          unzip -o "$HOME/godot/godot.zip" -d "$HOME/godot"
+          chmod +x "$HOME/godot/Godot_v4.3-stable_linux.x86_64"
+          curl -L --fail --retry 3 -o "$HOME/godot/templates.tpz" "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz"
+          mkdir -p "$HOME/godot/templates"
+          unzip -o "$HOME/godot/templates.tpz" -d "$HOME/godot/templates"
+          cp "$HOME/godot/templates/templates/"* "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+
+      - name: Configure Android SDK paths for Godot
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+
       - name: Import Godot project
-        run: godot --headless --editor --path . --quit
+        run: Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
 
       - name: Export Android APK
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/TriggerVR.apk
+          Godot_v4.3-stable_linux.x86_64 --headless --path . --export-debug "Android" build/TriggerVR.apk
+
+      - name: Verify APK exists
+        run: test -s build/TriggerVR.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
