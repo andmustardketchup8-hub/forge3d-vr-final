@@ -23,8 +23,10 @@ func try_fire(controller_transform: Transform3D) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		var obj = hit.collider
-		if obj and obj.has_method("hit"):
-			obj.hit()
+		if obj and obj.has_meta("target_owner"):
+			var target = obj.get_meta("target_owner")
+			if is_instance_valid(target) and target.has_method("hit"):
+				target.hit()
 	_spawn_flash()
 	if ammo_label:
 		ammo_label.text = "PULSE %02d" % ammo
