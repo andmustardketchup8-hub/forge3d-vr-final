@@ -92,7 +92,7 @@ jobs:
           unzip -q "$VENDOR_ZIP" -d "$VENDOR_TMP"
 
           echo "OpenXR vendor plugin payload:"
-          find "$VENDOR_TMP" -type f \\( -name '*.gdextension' -o -name '*.so' -o -name '*.aar' \\) | sort | head -120
+          find "$VENDOR_TMP" -type f \( -name '*.gdextension' -o -name '*.so' -o -name '*.aar' \) | sort | head -120
 
           VENDOR_EXTENSION="$(find "$VENDOR_TMP" -type f -path '*/godotopenxrvendors/plugin.gdextension' -print -quit)"
           if [ -z "$VENDOR_EXTENSION" ]; then
