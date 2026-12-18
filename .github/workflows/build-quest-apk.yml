@@ -84,21 +84,54 @@ jobs:
 
       - name: Install Meta OpenXR vendor plugin for Quest
         run: |
+          set -euo pipefail
           VENDOR_ZIP="$RUNNER_TEMP/godotopenxrvendorsaddon-2.0.4.zip"
           VENDOR_TMP="$RUNNER_TEMP/openxr-vendors-2.0.4"
           curl -L --fail --retry 3 -o "$VENDOR_ZIP" "https://github.com/GodotVR/godot_openxr_vendors/releases/download/2.0.4-stable/godotopenxrvendorsaddon.zip"
           mkdir -p "$VENDOR_TMP" addons
           unzip -q "$VENDOR_ZIP" -d "$VENDOR_TMP"
 
-          META_EXTENSION="$(find "$VENDOR_TMP" -type f -path '*/meta/plugin.gdextension' -print -quit)"
-          test -n "$META_EXTENSION"
+          echo "Vendor archive GDExtension and binary files:"
+          find "$VENDOR_TMP" -type f \( -name '*.gdextension' -o -name '*.so' -o -name '*.aar' \) | sort | head -100
+
+          META_EXTENSION="$(find "$VENDOR_TMP" -type f -name 'plugin.gdextension' -path '*/meta/*' -print -quit)"
+          if [ -z "$META_EXTENSION" ]; then
+            echo "Meta plugin.gdextension was not found in the v2.0.4 archive."
+            echo "Archive file listing:"
+            find "$VENDOR_TMP" -type f | sort | head -200
+            exit 1
+          fi
+
           VENDOR_ROOT="$(dirname "$(dirname "$META_EXTENSION")")"
+          echo "Found Meta extension: $META_EXTENSION"
+          echo "Using vendor root: $VENDOR_ROOT"
           rm -rf addons/godotopenxrvendors
           cp -a "$VENDOR_ROOT" addons/godotopenxrvendors
 
-          test -s addons/godotopenxrvendors/meta/plugin.gdextension
-          test -s addons/godotopenxrvendors/meta/.bin/release/arm64-v8a/libgodotopenxrmeta.so
-          grep -q 'android_aar_plugin = true' addons/godotopenxrvendors/meta/plugin.gdextension
+          META_GDEXTENSION="addons/godotopenxrvendors/meta/plugin.gdextension"
+          if [ ! -s "$META_GDEXTENSION" ]; then
+            echo "Copied Meta GDExtension is missing or empty."
+            find addons/godotopenxrvendors -type f | sort | head -200
+            exit 1
+          fi
+
+          ANDROID_RELEASE_LIB="$(sed -n -E 's/^[[:space:]]*android\.release\.arm64[[:space:]]*=[[:space:]]*"res:\/\/([^"]+)".*/\1/p' "$META_GDEXTENSION" | head -1)"
+          if [ -z "$ANDROID_RELEASE_LIB" ]; then
+            echo "No android.release.arm64 library entry was found in $META_GDEXTENSION."
+            cat "$META_GDEXTENSION"
+            exit 1
+          fi
+          if [ ! -s "$ANDROID_RELEASE_LIB" ]; then
+            echo "The GDExtension references a missing Android ARM64 library: $ANDROID_RELEASE_LIB"
+            echo "Available Meta plugin files:"
+            find addons/godotopenxrvendors/meta -type f | sort | head -200
+            exit 1
+          fi
+          if ! grep -Eq 'android_aar_plugin[[:space:]]*=[[:space:]]*true' "$META_GDEXTENSION"; then
+            echo "The Meta GDExtension is not marked as an Android AAR plugin:"
+            cat "$META_GDEXTENSION"
+            exit 1
+          fi
           echo "Installed Godot OpenXR Vendors v2.0.4 Meta loader for Android ARM64."
 
       - name: Add Quest 3 and Quest 3S manifest support
