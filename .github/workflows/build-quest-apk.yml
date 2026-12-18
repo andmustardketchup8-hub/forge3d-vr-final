@@ -82,6 +82,58 @@ jobs:
           test -f android/build/.gdignore
           echo "Installed Godot Gradle template at $(pwd)/android/build with version metadata."
 
+      - name: Install Meta OpenXR vendor plugin for Quest
+        run: |
+          VENDOR_ZIP="$RUNNER_TEMP/godotopenxrvendorsaddon-2.0.4.zip"
+          VENDOR_TMP="$RUNNER_TEMP/openxr-vendors-2.0.4"
+          curl -L --fail --retry 3 -o "$VENDOR_ZIP" "https://github.com/GodotVR/godot_openxr_vendors/releases/download/2.0.4-stable/godotopenxrvendorsaddon.zip"
+          mkdir -p "$VENDOR_TMP" addons
+          unzip -q "$VENDOR_ZIP" -d "$VENDOR_TMP"
+
+          META_EXTENSION="$(find "$VENDOR_TMP" -type f -path '*/meta/plugin.gdextension' -print -quit)"
+          test -n "$META_EXTENSION"
+          VENDOR_ROOT="$(dirname "$(dirname "$META_EXTENSION")")"
+          rm -rf addons/godotopenxrvendors
+          cp -a "$VENDOR_ROOT" addons/godotopenxrvendors
+
+          test -s addons/godotopenxrvendors/meta/plugin.gdextension
+          test -s addons/godotopenxrvendors/meta/.bin/release/arm64-v8a/libgodotopenxrmeta.so
+          grep -q 'android_aar_plugin = true' addons/godotopenxrvendors/meta/plugin.gdextension
+          echo "Installed Godot OpenXR Vendors v2.0.4 Meta loader for Android ARM64."
+
+      - name: Add Quest 3 and Quest 3S manifest support
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest_path = Path("android/build/AndroidManifest.xml")
+          android_ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android_ns)
+          ET.register_namespace("tools", "http://schemas.android.com/tools")
+
+          tree = ET.parse(manifest_path)
+          application = tree.getroot().find("application")
+          if application is None:
+              raise SystemExit("Android template manifest has no application element")
+
+          android_name = "{" + android_ns + "}name"
+          android_value = "{" + android_ns + "}value"
+          supported = None
+          for node in application.findall("meta-data"):
+              if node.get(android_name) == "com.oculus.supportedDevices":
+                  supported = node
+                  break
+          if supported is None:
+              supported = ET.SubElement(application, "meta-data")
+
+          supported.set(android_name, "com.oculus.supportedDevices")
+          supported.set(android_value, "quest2|questpro|quest3|quest3s")
+          tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+          PY
+          grep -q 'quest3s' android/build/AndroidManifest.xml
+          echo "Android manifest explicitly supports Quest 3 and Quest 3S."
+
       - name: Import Godot project
         run: |
           "$HOME/godot/Godot_v4.3-stable_linux.x86_64" --verbose --headless --editor --path . --quit
