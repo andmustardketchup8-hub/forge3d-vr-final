@@ -45,13 +45,13 @@ jobs:
 
       - name: Install Android Gradle build template in project
         run: |
-          mkdir -p "$HOME/godot/templates"
-          unzip -l "$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip" | head -40
-          mkdir -p android
-          unzip -o "$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip" -d android
-          test -s android/build.gradle
-          test -s android/settings.gradle
-          echo "Installed project template at $(pwd)/android"
+          TEMPLATE="$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip"
+          mkdir -p android/build
+          unzip -o "$TEMPLATE" -d android/build
+          test -s android/build/build.gradle
+          test -s android/build/settings.gradle
+          echo "Installed Godot Gradle template at $(pwd)/android/build"
+          echo "Preset directory: res://android (Godot resolves its build folder to res://android/build)"
 
       - name: Import Godot project
         run: |
