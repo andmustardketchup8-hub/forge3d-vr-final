@@ -115,24 +115,28 @@ jobs:
             exit 1
           fi
 
-          ANDROID_RELEASE_LIB="$(sed -n -E 's/^[[:space:]]*android\.release\.arm64[[:space:]]*=[[:space:]]*"res:\/\/([^"]+)".*/\1/p' "$META_GDEXTENSION" | head -1)"
-          if [ -z "$ANDROID_RELEASE_LIB" ]; then
-            echo "No android.release.arm64 library entry was found in $META_GDEXTENSION."
-            cat "$META_GDEXTENSION"
-            exit 1
-          fi
-          if [ ! -s "$ANDROID_RELEASE_LIB" ]; then
-            echo "The GDExtension references a missing Android ARM64 library: $ANDROID_RELEASE_LIB"
-            echo "Available Meta plugin files:"
-            find addons/godotopenxrvendors/meta -type f | sort | head -200
-            exit 1
-          fi
           if ! grep -Eq 'android_aar_plugin[[:space:]]*=[[:space:]]*true' "$META_GDEXTENSION"; then
             echo "The Meta GDExtension is not marked as an Android AAR plugin:"
             cat "$META_GDEXTENSION"
             exit 1
           fi
-          echo "Installed Godot OpenXR Vendors v2.0.4 Meta loader for Android ARM64."
+
+          META_DEBUG_AAR="addons/godotopenxrvendors/meta/.bin/debug/godotopenxrmeta-debug.aar"
+          META_RELEASE_AAR="addons/godotopenxrvendors/meta/.bin/release/godotopenxrmeta-release.aar"
+          for AAR in "$META_DEBUG_AAR" "$META_RELEASE_AAR"; do
+            if [ ! -s "$AAR" ]; then
+              echo "Missing required Meta Android plugin package: $AAR"
+              find addons/godotopenxrvendors/meta -type f | sort
+              exit 1
+            fi
+            if ! unzip -l "$AAR" | grep -q 'libgodotopenxrmeta.so'; then
+              echo "The Android package does not contain the Meta native library: $AAR"
+              unzip -l "$AAR"
+              exit 1
+            fi
+          done
+
+          echo "Verified Meta OpenXR Android debug and release AARs, including their native ARM64 library payloads."
 
       - name: Add Quest 3 and Quest 3S manifest support
         run: |
