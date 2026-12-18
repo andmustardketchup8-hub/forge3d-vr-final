@@ -180,8 +180,19 @@ jobs:
           mkdir -p build
           "$HOME/godot/Godot_v4.3-stable_linux.x86_64" --verbose --headless --path . --export-debug "Android" build/TriggerVR.apk
 
-      - name: Verify APK exists
-        run: test -s build/TriggerVR.apk
+      - name: Verify APK and Quest 3S OpenXR manifest
+        run: |
+          set -euo pipefail
+          test -s build/TriggerVR.apk
+          unzip -p build/TriggerVR.apk AndroidManifest.xml > "$RUNNER_TEMP/TriggerVR-AndroidManifest.bin"
+          strings -el "$RUNNER_TEMP/TriggerVR-AndroidManifest.bin" > "$RUNNER_TEMP/manifest-strings.txt"
+          grep -q 'quest3s' "$RUNNER_TEMP/manifest-strings.txt"
+          grep -q 'org.khronos.openxr.intent.category.IMMERSIVE_HMD' "$RUNNER_TEMP/manifest-strings.txt"
+          grep -q 'com.oculus.intent.category.VR' "$RUNNER_TEMP/manifest-strings.txt"
+          unzip -l build/TriggerVR.apk | grep -q 'lib/arm64-v8a/libgodotopenxrvendors.so'
+          unzip -p build/TriggerVR.apk assets/.godot/extension_list.cfg | grep -q 'res://addons/godotopenxrvendors/plugin.gdextension'
+          echo "Verified final APK manifest advertises Quest 3S and OpenXR immersive launch categories."
+
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
