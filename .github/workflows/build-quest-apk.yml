@@ -25,17 +25,17 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
 
-      - name: Install Godot 4.3 and Android export templates
+      - name: Install Godot 4.4.1 and Android export templates
         run: |
-          mkdir -p "$HOME/godot" "$HOME/.local/share/godot/export_templates/4.3.stable"
-          curl -L --fail --retry 3 -o "$HOME/godot/godot.zip" "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip"
+          mkdir -p "$HOME/godot" "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          curl -L --fail --retry 3 -o "$HOME/godot/godot.zip" "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip"
           unzip -o "$HOME/godot/godot.zip" -d "$HOME/godot"
-          chmod +x "$HOME/godot/Godot_v4.3-stable_linux.x86_64"
-          curl -L --fail --retry 3 -o "$HOME/godot/templates.tpz" "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz"
+          chmod +x "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64"
+          curl -L --fail --retry 3 -o "$HOME/godot/templates.tpz" "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz"
           mkdir -p "$HOME/godot/templates"
           unzip -o "$HOME/godot/templates.tpz" -d "$HOME/godot/templates"
-          cp "$HOME/godot/templates/templates/"* "$HOME/.local/share/godot/export_templates/4.3.stable/"
-          printf "4.3.stable\n" > "$HOME/.local/share/godot/export_templates/4.3.stable/version.txt"
+          cp "$HOME/godot/templates/templates/"* "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          printf "4.4.1.stable\n" > "$HOME/.local/share/godot/export_templates/4.4.1.stable/version.txt"
 
       - name: Configure Android SDK paths and debug signing for Godot
         run: |
@@ -52,7 +52,7 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
@@ -71,9 +71,9 @@ jobs:
 
       - name: Install Android Gradle build template in project
         run: |
-          TEMPLATE="$HOME/.local/share/godot/export_templates/4.3.stable/android_source.zip"
+          TEMPLATE="$HOME/.local/share/godot/export_templates/4.4.1.stable/android_source.zip"
           mkdir -p android/build
-          printf "4.3.stable\\n" > android/.build_version
+          printf "4.4.1.stable\\n" > android/.build_version
           : > android/build/.gdignore
           unzip -o "$TEMPLATE" -d android/build
           test -s android/build/build.gradle
@@ -82,62 +82,43 @@ jobs:
           test -f android/build/.gdignore
           echo "Installed Godot Gradle template at $(pwd)/android/build with version metadata."
 
-      - name: Install Meta OpenXR vendor plugin for Quest
+      - name: Install Godot OpenXR Vendors 4.3.0 for Quest 3 and Quest 3S
         run: |
           set -euo pipefail
-          VENDOR_ZIP="$RUNNER_TEMP/godotopenxrvendorsaddon-2.0.4.zip"
-          VENDOR_TMP="$RUNNER_TEMP/openxr-vendors-2.0.4"
-          curl -L --fail --retry 3 -o "$VENDOR_ZIP" "https://github.com/GodotVR/godot_openxr_vendors/releases/download/2.0.4-stable/godotopenxrvendorsaddon.zip"
+          VENDOR_ZIP="$RUNNER_TEMP/godotopenxrvendorsaddon-4.3.0.zip"
+          VENDOR_TMP="$RUNNER_TEMP/openxr-vendors-4.3.0"
+          curl -L --fail --retry 3 -o "$VENDOR_ZIP" "https://github.com/GodotVR/godot_openxr_vendors/releases/download/4.3.0-stable/godotopenxrvendorsaddon.zip"
           mkdir -p "$VENDOR_TMP" addons
           unzip -q "$VENDOR_ZIP" -d "$VENDOR_TMP"
 
-          echo "Vendor archive GDExtension and binary files:"
-          find "$VENDOR_TMP" -type f \( -name '*.gdextension' -o -name '*.so' -o -name '*.aar' \) | sort | head -100
+          echo "OpenXR vendor plugin payload:"
+          find "$VENDOR_TMP" -type f \\( -name '*.gdextension' -o -name '*.so' -o -name '*.aar' \\) | sort | head -120
 
-          META_EXTENSION="$(find "$VENDOR_TMP" -type f -name 'plugin.gdextension' -path '*/meta/*' -print -quit)"
-          if [ -z "$META_EXTENSION" ]; then
-            echo "Meta plugin.gdextension was not found in the v2.0.4 archive."
-            echo "Archive file listing:"
-            find "$VENDOR_TMP" -type f | sort | head -200
+          VENDOR_EXTENSION="$(find "$VENDOR_TMP" -type f -path '*/godotopenxrvendors/plugin.gdextension' -print -quit)"
+          if [ -z "$VENDOR_EXTENSION" ]; then
+            echo "GodotOpenXRVendors GDExtension was not found in plugin 4.3.0 archive."
+            find "$VENDOR_TMP" -type f | sort | head -250
             exit 1
           fi
 
-          VENDOR_ROOT="$(dirname "$(dirname "$META_EXTENSION")")"
-          echo "Found Meta extension: $META_EXTENSION"
-          echo "Using vendor root: $VENDOR_ROOT"
+          VENDOR_ROOT="$(dirname "$VENDOR_EXTENSION")"
           rm -rf addons/godotopenxrvendors
           cp -a "$VENDOR_ROOT" addons/godotopenxrvendors
 
-          META_GDEXTENSION="addons/godotopenxrvendors/meta/plugin.gdextension"
-          if [ ! -s "$META_GDEXTENSION" ]; then
-            echo "Copied Meta GDExtension is missing or empty."
-            find addons/godotopenxrvendors -type f | sort | head -200
+          GDEXT="addons/godotopenxrvendors/plugin.gdextension"
+          test -s "$GDEXT"
+          grep -Eq 'compatibility_minimum[[:space:]]*=[[:space:]]*"4.4"' "$GDEXT"
+          grep -Eq 'android_aar_plugin[[:space:]]*=[[:space:]]*true' "$GDEXT"
+
+          ANDROID_RELEASE_LIB="$(sed -n -E 's/^[[:space:]]*android\.release\.arm64[[:space:]]*=[[:space:]]*"res:\/\/([^"]+)".*/\1/p' "$GDEXT" | head -1)"
+          if [ -z "$ANDROID_RELEASE_LIB" ] || [ ! -s "$ANDROID_RELEASE_LIB" ]; then
+            echo "The Android ARM64 release library referenced by the vendor plugin is missing: $ANDROID_RELEASE_LIB"
+            cat "$GDEXT"
+            find addons/godotopenxrvendors -type f | sort | head -250
             exit 1
           fi
 
-          if ! grep -Eq 'android_aar_plugin[[:space:]]*=[[:space:]]*true' "$META_GDEXTENSION"; then
-            echo "The Meta GDExtension is not marked as an Android AAR plugin:"
-            cat "$META_GDEXTENSION"
-            exit 1
-          fi
-
-          META_DEBUG_AAR="addons/godotopenxrvendors/meta/.bin/debug/godotopenxrmeta-debug.aar"
-          META_RELEASE_AAR="addons/godotopenxrvendors/meta/.bin/release/godotopenxrmeta-release.aar"
-          for AAR in "$META_DEBUG_AAR" "$META_RELEASE_AAR"; do
-            if [ ! -s "$AAR" ]; then
-              echo "Missing required Meta Android plugin package: $AAR"
-              find addons/godotopenxrvendors/meta -type f | sort
-              exit 1
-            fi
-            if ! unzip -l "$AAR" | grep -q 'libgodotopenxrmeta.so'; then
-              echo "The Android package does not contain the Meta native library: $AAR"
-              unzip -l "$AAR"
-              exit 1
-            fi
-          done
-
-          echo "Verified Meta OpenXR Android debug and release AARs, including their native ARM64 library payloads."
-
+          echo "Installed Godot OpenXR Vendors 4.3.0 with Quest 3S support."
       - name: Add Quest 3 and Quest 3S manifest support
         run: |
           python3 - <<'PY'
@@ -173,12 +154,12 @@ jobs:
 
       - name: Import Godot project
         run: |
-          "$HOME/godot/Godot_v4.3-stable_linux.x86_64" --verbose --headless --editor --path . --quit
+          "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" --verbose --headless --editor --path . --quit
 
       - name: Export Android APK
         run: |
           mkdir -p build
-          "$HOME/godot/Godot_v4.3-stable_linux.x86_64" --verbose --headless --path . --export-debug "Android" build/TriggerVR.apk
+          "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" --verbose --headless --path . --export-debug "Android" build/TriggerVR.apk
 
       - name: Verify APK and Quest 3S OpenXR manifest
         run: |
