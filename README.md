@@ -1,6 +1,6 @@
 # Trigger VR
 
-Godot 4.3 OpenXR starter project targeting Meta Quest 3S and Quest 3.
+Godot 4.4.1 OpenXR starter project targeting Meta Quest 3S and Quest 3.
 
 ## Build
 The GitHub Actions workflow **Build Trigger VR Quest APK** exports an Android ARM64 APK. Pushes to `trigger-vr-build` and manual workflow runs trigger the build.
@@ -8,9 +8,9 @@ The GitHub Actions workflow **Build Trigger VR Quest APK** exports an Android AR
 When the workflow succeeds, download the `TriggerVR-Quest-APK` artifact from its run page.
 
 ## Current prototype
-- Procedurally generated indoor target sandbox.
+- Procedurally generated grass field.
 - Controller-following hand proxy meshes.
-- Fictional energy blaster with arcade target scoring.
+- Harmless touch-target activity and score counter.
 - OpenXR scene setup and Android export preset.
 
 ## Important
